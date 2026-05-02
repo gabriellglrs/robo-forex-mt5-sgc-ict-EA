@@ -1,0 +1,6 @@
+- [x] Definição de Estados e Estruturas (Defines.mqh)
+- [x] Criação do Signal Orchestrator (SignalOrchestrator.mqh)
+- [x] Sincronização MTF nos Analisadores (HTFAnalyzer.mqh, MTFAnalyzer.mqh)
+- [x] Integração da FSM no EA Principal (SmartMoney_EA.mq5)
+- [x] Dashboard e Visualização de Estado (UIHandler.mqh, VisualManager.mqh)
+- [x] Logging de Transições de Estado (CSVLogger.mqh)
