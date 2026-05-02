@@ -16,7 +16,17 @@ O robô deve identificar corretamente o bias institucional (H4), confirmar o set
 - Crash recovery funcional via persistência binária.
 - Interface visual premium localizada em Português.
 
-## Next Milestone Goals (v2.0)
+## Current Milestone: v1.1 — Hardening & Refinamento Operacional
+
+**Goal:** Garantir a estabilidade absoluta do motor SMC/ICT e otimizar a execução para trading em conta real.
+
+**Target features:**
+- **FIX-01 (Bug Audit):** Auditoria completa da detecção de BOS/CHoCH e mitigação de Order Blocks.
+- **OPT-01 (Performance):** Redução do consumo de recursos no scanner MTF.
+- **EXE-01 (Execution):** Refinamento do tratamento de slippage e requotes em alta volatilidade.
+- **UI-01 (UX Polish):** Ajustes finos no dashboard visual para melhor legibilidade.
+
+## Next Milestone Goals (v3.0)
 
 - **ADV-01 (Multi-Par):** Escaneamento de múltiplos ativos em uma única instância do EA.
 - **ADV-02 (Notificações):** Alertas via Telegram e Push para setups confirmados.
