@@ -20,6 +20,7 @@
 #include <SmartMoney/Visual/VisualManager.mqh>
 #include <SmartMoney/Visual/UIHandler.mqh>
 #include <SmartMoney/Core/SignalOrchestrator.mqh>
+#include <SmartMoney/Core/MultiSymbolContext.mqh>
 #include <SmartMoney/Core/Persistence.mqh>
 #include <SmartMoney/Integrations/RemoteNotifier.mqh>
 #include <SmartMoney/Trade/ExecutionEngine.mqh>
@@ -37,6 +38,7 @@ CSignalOrchestrator g_orchestrator;
 CExecutionEngine    g_execution;
 CPersistence        g_persistence;
 CRemoteNotifier     g_notifier;
+CMultiSymbolContext g_symbol_context;
 
 //+------------------------------------------------------------------+
 //| Expert initialization function                                   |
@@ -56,6 +58,14 @@ int OnInit()
    g_logger.Init(InpLogFileName, InpEnableCSVLog);
    g_orchestrator.SetLogger(&g_logger);
    g_notifier.Init(InpEnableTelegram, InpTelegramBotToken, InpTelegramChatId, InpEnablePush, InpAlertCooldownSec, &g_logger);
+   if (!g_symbol_context.BuildFromInput(InpSymbolsList, InpValidateSymbolsOnInit)) {
+      EA_Print("Falha ao construir contexto multi-simbolo. Verifique InpSymbolsList.");
+      return(INIT_FAILED);
+   }
+   if (g_symbol_context.CountEnabled() <= 0) {
+      EA_Print("Nenhum simbolo valido/habilitado para monitorar.");
+      return(INIT_FAILED);
+   }
    g_orchestrator.SetRetestBuffer(InpRetestBuffer);
    g_orchestrator.SetExpiration(InpRetestTimeout);
    
@@ -114,43 +124,51 @@ void OnTick()
       g_visual_manager.Update(&g_mtf_analyzer, &g_htf_analyzer, &g_filters, InpEAMode, g_orchestrator.GetStateString(), g_orchestrator.GetRetestLevel());
    }
 
-   //--- 1. Data Sync Check
-   if (!g_htf_analyzer.IsDataReady() || !g_mtf_analyzer.IsDataReady()) return;
+   int active_processed = 0;
+   datetime now = TimeCurrent();
 
-   //--- 2. Update HTF Analysis (Bias)
-   if (IsNewBar(InpHTF)) {
-      g_htf_analyzer.Update();
-   }
-   ENUM_BIAS htf_bias = g_htf_analyzer.GetCurrentBias();
+   for (int i = 0; i < g_symbol_context.Total(); i++) {
+      string symbol = g_symbol_context.SymbolAt(i);
+      if (!g_symbol_context.IsEnabled(i))
+         continue;
+      if (!g_symbol_context.ShouldScan(symbol, InpSymbolScanThrottleSec, now))
+         continue;
+      if (active_processed >= InpMaxConcurrentSymbols)
+         break;
 
-   //--- 3. Update MTF Analysis (Setup)
-   if (IsNewBar(PERIOD_M15)) {
-      g_mtf_analyzer.Update();
-   }
+      if (!g_htf_analyzer.IsDataReadyForSymbol(symbol) || !g_mtf_analyzer.IsDataReadyForSymbol(symbol)) {
+         g_symbol_context.MarkScanned(symbol, now);
+         continue;
+      }
 
-   //--- 4. Orquestração de Sinais (FSM)
-   bool m15_setup = false;
-   SOrderBlock active_ob;
-   if (g_mtf_analyzer.GetOBManager().GetLastActive(htf_bias, active_ob)) {
-      m15_setup = true;
-      g_orchestrator.SetPOI(active_ob.top, active_ob.bottom); // Simplified: extreme is the other side of OB
-   }
+      g_htf_analyzer.UpdateForSymbol(symbol);
+      ENUM_BIAS htf_bias = g_htf_analyzer.GetCurrentBias();
+      g_mtf_analyzer.UpdateForSymbol(symbol);
 
-   bool ltf_mss = g_ltf_analyzer.DetectMSS(htf_bias);
-   bool blocked = !g_filters.IsTradeAllowed(htf_bias, InpDirMode);
+      bool m15_setup = false;
+      SOrderBlock active_ob;
+      if (g_mtf_analyzer.GetOBManager().GetLastActive(htf_bias, active_ob)) {
+         m15_setup = true;
+         g_orchestrator.SetPOI(active_ob.top, active_ob.bottom);
+      }
 
-   g_orchestrator.Update(htf_bias, m15_setup, ltf_mss, blocked);
+      bool ltf_mss = g_ltf_analyzer.DetectMSSForSymbol(symbol, htf_bias);
+      bool blocked = !g_filters.IsTradeAllowed(htf_bias, InpDirMode);
 
-   //--- 5. Ação Baseada no Estado
-   ENUM_SIGNAL_STATE state = g_orchestrator.GetState();
-   if (state == STATE_READY_TO_EXECUTE) {
-      string direction = (htf_bias == BIAS_BULLISH) ? "BUY" : (htf_bias == BIAS_BEARISH ? "SELL" : "NEUTRAL");
-      double ref_price = (htf_bias == BIAS_BULLISH) ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
-      g_notifier.NotifySetupReady(_Symbol, direction, EnumToString(PERIOD_M15), ref_price, TimeCurrent());
-      ProcessExecution(htf_bias);
-   }
-   else if (state == STATE_EXPIRED || state == STATE_INVALIDATED) {
-      g_ui.HideAll();
+      g_orchestrator.UpdateForSymbol(symbol, htf_bias, m15_setup, ltf_mss, blocked);
+
+      ENUM_SIGNAL_STATE state = g_orchestrator.GetState();
+      if (state == STATE_READY_TO_EXECUTE) {
+         string direction = (htf_bias == BIAS_BULLISH) ? "BUY" : (htf_bias == BIAS_BEARISH ? "SELL" : "NEUTRAL");
+         double ref_price = (htf_bias == BIAS_BULLISH) ? SymbolInfoDouble(symbol, SYMBOL_BID) : SymbolInfoDouble(symbol, SYMBOL_ASK);
+         g_notifier.NotifySetupReady(symbol, direction, EnumToString(PERIOD_M15), ref_price, now);
+         ProcessExecution(htf_bias, symbol);
+      } else if (state == STATE_EXPIRED || state == STATE_INVALIDATED) {
+         g_ui.HideAll();
+      }
+
+      g_symbol_context.MarkScanned(symbol, now);
+      active_processed++;
    }
 }
 
@@ -163,8 +181,8 @@ void OnTimer()
 }
 
 //--- Helper to handle order execution logic
-void ProcessExecution(ENUM_BIAS bias) {
-   double price = (bias == BIAS_BULLISH) ? SymbolInfoDouble(_Symbol, SYMBOL_ASK) : SymbolInfoDouble(_Symbol, SYMBOL_BID);
+void ProcessExecution(ENUM_BIAS bias, string symbol) {
+   double price = (bias == BIAS_BULLISH) ? SymbolInfoDouble(symbol, SYMBOL_ASK) : SymbolInfoDouble(symbol, SYMBOL_BID);
    
    if(InpEAMode == MODE_VISUAL_ONLY) {
       EA_Print("VISUAL SIGNAL: Setup Ready for " + EnumToString(bias));
@@ -189,7 +207,7 @@ void ProcessExecution(ENUM_BIAS bias) {
    if(InpEAMode == MODE_AUTO) {
       EA_Print("AUTO EXECUTION: Sending order for " + EnumToString(bias) + " | Lot: " + (string)lot);
       
-      bool res = g_execution.OpenMarketOrder((bias == BIAS_BULLISH ? POSITION_TYPE_BUY : POSITION_TYPE_SELL), sl, tp, lot, "SmartMoney v1.0");
+      bool res = g_execution.OpenMarketOrderForSymbol(symbol, (bias == BIAS_BULLISH ? POSITION_TYPE_BUY : POSITION_TYPE_SELL), sl, tp, lot, "SmartMoney v1.0");
       
       if(res) {
          g_logger.Log(bias, price, sl, "Auto Execution Success");
