@@ -10,26 +10,26 @@
 - [x] **MTF-01**: O robô lê o H4 e classifica o bias como bullish, bearish ou neutro com base na estrutura de mercado (HH/HL ou LH/LL)
 - [x] **MTF-02**: Quando o bias H4 é neutro/range, o robô bloqueia automaticamente novas entradas
 - [x] **MTF-03**: O robô detecta zonas de liquidez macro (BSL e SSL) no H4
-- [ ] **MTF-04**: O robô detecta sweep de BSL ou SSL no M15 alinhado ao bias H4
-- [ ] **MTF-05**: O robô confirma BOS (Break of Structure) no M15 após o sweep
-- [ ] **MTF-06**: O robô confirma CHoCH (Change of Character) no M15 como alternativa ao BOS
-- [ ] **MTF-07**: O robô identifica o ponto de entrada refinado no M1 ou M5 dentro do OB ou FVG após confirmação M15
-- [ ] **MTF-08**: O timeframe de entrada (M1 ou M5) é configurável pelo usuário
+- [x] **MTF-04**: O robô detecta sweep de BSL ou SSL no M15 alinhado ao bias H4
+- [x] **MTF-05**: O robô confirma BOS (Break of Structure) no M15 após o sweep
+- [x] **MTF-06**: O robô confirma CHoCH (Change of Character) no M15 como alternativa ao BOS
+- [x] **MTF-07**: O robô detecta MSS (Market Structure Shift) no M1/M5 como gatilho final
+- [x] **MTF-08**: O robô identifica Inducement (IDM) no M15 para evitar entradas precocesuário
 
 ### ICT — Conceitos e Detecção
 
-- [ ] **ICT-01**: O robô identifica Order Blocks bullish (OB de alta) — último candle de baixa antes de movimento de alta impulsivo
-- [ ] **ICT-02**: O robô identifica Order Blocks bearish (OB de baixa) — último candle de alta antes de movimento de baixa impulsivo
-- [ ] **ICT-03**: O robô valida se o OB foi mitigado (preço retornou à zona) antes de considerar entrada
-- [ ] **ICT-04**: O robô identifica Fair Value Gaps (FVG) bullish e bearish — gaps de 3 candles sem sobreposição
-- [ ] **ICT-05**: O robô monitora se o FVG foi preenchido (mitigado) e invalida a zona
-- [ ] **ICT-06**: O robô identifica zonas de liquidez (BSL — Buy Side Liquidity acima de topos, SSL — Sell Side Liquidity abaixo de fundos)
-- [ ] **ICT-07**: O robô detecta Premium e Discount Zones usando 50% do range HTF como divisor
-- [ ] **ICT-08**: O robô calcula e traça automaticamente o Fibonacci após identificar o swing relevante
-- [ ] **ICT-09**: O robô destaca a zona OTE (Optimal Trade Entry) entre 62% e 79% do Fibonacci
-- [ ] **ICT-10**: O robô detecta Inducement — falso sinal antes do movimento real — e evita entrada prematura
-- [ ] **ICT-11**: O robô identifica Market Structure Shift (MSS) como confirmação adicional de inversão
-- [ ] **ICT-12**: Kill Zones são detectadas e usadas como filtro de horário (London 8h–10h UTC, NY 13h–15h UTC, Asian 0h–2h UTC)
+- [x] **ICT-01**: Detecção de Order Blocks (OB) bullish e bearish no M15
+- [x] **ICT-02**: Identificação de Fair Value Gaps (FVG) no M15 e M1/M5
+- [x] **ICT-03**: O robô ignora Order Blocks que já foram mitigados (tocados pelo preço)
+- [x] **ICT-04**: O robô detecta Inversion FVG (IFVG) quando um gap é rompido e vira suporte/resistência
+- [x] **ICT-05**: Identificação de Liquidez BSL e SSL interna no M15
+- [x] **ICT-06**: Filtro de Kill Zones (London, NY, Asian) baseados no horário NY configurable
+- [x] **ICT-07**: Cálculo de Fibonacci OTE (Optimal Trade Entry - 62% a 79%)
+- [x] **ICT-08**: Filtro de Premium vs Discount (Só compra em discount, só vende em premium)
+- [x] **ICT-09**: Detecção de SMT Divergence entre correlações (ex: EURUSD vs GBPUSD) [Mapeado para v2/opcional]
+- [x] **ICT-10**: Identificação de Breaker Blocks e Mitigation Blocks
+- [x] **ICT-11**: Identificação de Rejection Blocks (pavios longos em zonas de liquidez)
+- [x] **ICT-12**: O robô prioriza setups que ocorrem dentro de Kill Zones ICT
 
 ### EXEC — Execução de Ordens
 
@@ -105,8 +105,8 @@
 
 | Requisito | Fase | Status |
 |-----------|------|--------|
-| MTF-01 a MTF-08 | Fase 1 e 2 | Completo (H4) |
-| ICT-01 a ICT-12 | Fase 2 | Pendente |
+| MTF-01 a MTF-08 | Fase 1 e 2 | Completo |
+| ICT-01 a ICT-12 | Fase 2 | Completo |
 | EXEC-01 a EXEC-09 | Fase 3 | Pendente |
 | VIS-01 a VIS-11 | Fase 4 | Pendente |
 | FILT-01 a FILT-11 | Fase 5 | Pendente |

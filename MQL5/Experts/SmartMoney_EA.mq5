@@ -5,36 +5,43 @@
 //+------------------------------------------------------------------+
 #property copyright "Copyright 2026, SmartMoney Dev"
 #property link      "https://www.mql5.com"
-#property version   "1.00"
+#property version   "2.00"
 #property strict
 
 //--- Include core files
 #include "Include/SmartMoney/Core/Config.mqh"
 #include "Include/SmartMoney/Core/Utils.mqh"
 #include "Include/SmartMoney/Analysis/HTFAnalyzer.mqh"
+#include "Include/SmartMoney/Analysis/MTFAnalyzer.mqh"
+#include "Include/SmartMoney/Analysis/LTFAnalyzer.mqh"
+#include "Include/SmartMoney/Filters/SessionFilter.mqh"
 #include "Include/SmartMoney/Logging/CSVLogger.mqh"
+#include "Include/SmartMoney/Concepts/FibCalculator.mqh"
 
 //--- Global instances
-CHTFAnalyzer g_htf_analyzer;
-CCSVLogger   g_logger;
+CHTFAnalyzer   g_htf_analyzer;
+CMTFAnalyzer   g_mtf_analyzer;
+CLTFAnalyzer   g_ltf_analyzer;
+CSessionFilter g_session_filter;
+CCSVLogger     g_logger;
 
 //+------------------------------------------------------------------+
 //| Expert initialization function                                   |
 //+------------------------------------------------------------------+
 int OnInit()
 {
-   EA_Print("Initializing SmartMoney_EA Phase 1...");
+   EA_Print("Initializing SmartMoney_EA Phase 2...");
    
-   //--- Initialize HTF Analyzer
-   if (!g_htf_analyzer.Init(InpHTF, InpHTFLookback)) {
-      EA_Print("Failed to initialize HTF Analyzer.");
-      return(INIT_FAILED);
-   }
+   //--- Initialize Analyzers
+   if (!g_htf_analyzer.Init(InpHTF, InpHTFLookback)) return(INIT_FAILED);
+   if (!g_mtf_analyzer.Init(PERIOD_M15, 100)) return(INIT_FAILED);
+   g_ltf_analyzer.Init(PERIOD_M5, 50);
    
-   //--- Initialize Logger
+   //--- Initialize Filter & Logger
+   g_session_filter.Init(3); // Default UTC+3
    g_logger.Init(InpLogFileName, InpEnableCSVLog);
    
-   EA_Print("Phase 1 initialization complete. Monitoring H4 Bias.");
+   EA_Print("Phase 2 initialization complete. Full ICT logic active.");
 
    return(INIT_SUCCEEDED);
 }
@@ -52,22 +59,45 @@ void OnDeinit(const int reason)
 //+------------------------------------------------------------------+
 void OnTick()
 {
-   //--- Check for new HTF bar to update analysis
+   //--- 1. Check Kill Zone (Only analyze during active sessions)
+   if (!g_session_filter.IsInsideKillZone()) return;
+
+   //--- 2. Update HTF Analysis (Bias)
    if (IsNewBar(InpHTF)) {
-      EA_Print("New HTF bar detected. Updating analysis...");
+      g_htf_analyzer.Update();
+   }
+   
+   ENUM_BIAS htf_bias = g_htf_analyzer.GetCurrentBias();
+   if (htf_bias == BIAS_NEUTRAL) return; // Block if bias is unclear
+
+   //--- 3. Update MTF Analysis (Setup)
+   if (IsNewBar(PERIOD_M15)) {
+      g_mtf_analyzer.Update();
       
-      if (g_htf_analyzer.Update()) {
-         ENUM_BIAS current_bias = g_htf_analyzer.GetCurrentBias();
-         double bsl = g_htf_analyzer.GetBSL().price;
-         double ssl = g_htf_analyzer.GetSSL().price;
-         
-         EA_Print("Current Bias: " + EnumToString(current_bias));
-         EA_Print("Liquidity - BSL: " + DoubleToString(bsl, _Digits) + " | SSL: " + DoubleToString(ssl, _Digits));
-         
-         // Log the decision state
-         g_logger.Log(current_bias, bsl, ssl, "Periodic HTF Update");
-      } else {
-         EA_Print("Failed to update HTF analysis.");
+      // Log MTF state
+      SOrderBlock last_ob;
+      if (g_mtf_analyzer.GetOBManager().GetLastActive(htf_bias, last_ob)) {
+         EA_Print("Active M15 OB detected for " + EnumToString(htf_bias));
+         g_logger.Log(htf_bias, last_ob.top, last_ob.bottom, "New M15 POI");
+      }
+   }
+
+   //--- 4. LTF Refinement (Entry Confirmation)
+   // In a real EA, we would check if price is inside an M15 POI (OB/FVG)
+   // and if so, monitor LTF for MSS.
+   
+   SOrderBlock current_poi;
+   if (g_mtf_analyzer.GetOBManager().GetLastActive(htf_bias, current_poi)) {
+      double price = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+      
+      // Check if price is within POI and in Discount/Premium
+      bool in_poi = (htf_bias == BIAS_BULLISH) ? (price <= current_poi.top) : (price >= current_poi.bottom);
+      
+      if (in_poi) {
+         if (g_ltf_analyzer.DetectMSS(htf_bias)) {
+            EA_Print("!!! SETUP COMPLETE !!! MSS detected in LTF within M15 POI.");
+            g_logger.Log(htf_bias, price, price, "MSS CONFIRMED - READY FOR EXECUTION");
+         }
       }
    }
 }

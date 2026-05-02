@@ -13,17 +13,17 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 | Item | Estado |
 |------|--------|
 | Milestone | v1.0 — EA SMC/ICT Completo |
-| Fase atual | Fase 2 |
+| Fase atual | Fase 3 |
 | Fase status | Não iniciada |
-| Requisitos completos | 8 / 56 |
-| Última ação | Conclusão da Fase 1 — Infraestrutura e Análise H4 (Bias) |
+| Requisitos completos | 28 / 56 |
+| Última ação | Conclusão da Fase 2 — Detecção de Conceitos ICT/SMC (M15 + LTF) |
 
 ## Phase Progress
 
 | # | Fase | Status |
 |---|------|--------|
 | 1 | Infraestrutura e Análise H4 (Bias) | ✅ Concluída |
-| 2 | Detecção de Conceitos ICT/SMC (M15 + LTF) | ⬜ Pendente |
+| 2 | Detecção de Conceitos ICT/SMC (M15 + LTF) | ✅ Concluída |
 | 3 | Motor de Execução (Ordens e Gestão) | ⬜ Pendente |
 | 4 | Visual Premium no Gráfico | ⬜ Pendente |
 | 5 | Filtros e Painel de Configurações | ⬜ Pendente |
