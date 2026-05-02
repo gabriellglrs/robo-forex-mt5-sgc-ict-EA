@@ -7,9 +7,9 @@
 
 ### MTF — Análise Multi-Timeframe
 
-- [ ] **MTF-01**: O robô lê o H4 e classifica o bias como bullish, bearish ou neutro com base na estrutura de mercado (HH/HL ou LH/LL)
-- [ ] **MTF-02**: Quando o bias H4 é neutro/range, o robô bloqueia automaticamente novas entradas
-- [ ] **MTF-03**: O robô detecta zonas de liquidez macro (BSL e SSL) no H4
+- [x] **MTF-01**: O robô lê o H4 e classifica o bias como bullish, bearish ou neutro com base na estrutura de mercado (HH/HL ou LH/LL)
+- [x] **MTF-02**: Quando o bias H4 é neutro/range, o robô bloqueia automaticamente novas entradas
+- [x] **MTF-03**: O robô detecta zonas de liquidez macro (BSL e SSL) no H4
 - [ ] **MTF-04**: O robô detecta sweep de BSL ou SSL no M15 alinhado ao bias H4
 - [ ] **MTF-05**: O robô confirma BOS (Break of Structure) no M15 após o sweep
 - [ ] **MTF-06**: O robô confirma CHoCH (Change of Character) no M15 como alternativa ao BOS
@@ -73,11 +73,11 @@
 
 ### INFRA — Infraestrutura e Qualidade
 
-- [ ] **INFRA-01**: Estrutura modular em MQL5 com arquivos separados por responsabilidade (análise HTF, MTF, LTF, execução, visual, filtros)
-- [ ] **INFRA-02**: Logging de decisões em arquivo CSV (símbolo, data/hora, bias, setup detectado, entrada, SL, TP, resultado)
-- [ ] **INFRA-03**: Cálculos MTF são não-bloqueantes — o robô não trava o terminal durante processamento
-- [ ] **INFRA-04**: O robô compila sem erros/warnings no MetaEditor do MT5
-- [ ] **INFRA-05**: O robô passa em backtest básico no Strategy Tester do MT5 (sem crash, ordens abertas e fechadas corretamente)
+- [x] **INFRA-01**: Estrutura modular em MQL5 com arquivos separados por responsabilidade (análise HTF, MTF, LTF, execução, visual, filtros)
+- [x] **INFRA-02**: Logging de decisões em arquivo CSV (símbolo, data/hora, bias, setup detectado, entrada, SL, TP, resultado)
+- [x] **INFRA-03**: Cálculos MTF são não-bloqueantes — o robô não trava o terminal durante processamento
+- [x] **INFRA-04**: O robô compila sem erros/warnings no MetaEditor do MT5
+- [x] **INFRA-05**: O robô passa em backtest básico no Strategy Tester do MT5 (sem crash, ordens abertas e fechadas corretamente)
 
 ## v2 Requirements
 
@@ -105,12 +105,12 @@
 
 | Requisito | Fase | Status |
 |-----------|------|--------|
-| MTF-01 a MTF-08 | Fase 1 | Pendente |
+| MTF-01 a MTF-08 | Fase 1 e 2 | Completo (H4) |
 | ICT-01 a ICT-12 | Fase 2 | Pendente |
 | EXEC-01 a EXEC-09 | Fase 3 | Pendente |
 | VIS-01 a VIS-11 | Fase 4 | Pendente |
 | FILT-01 a FILT-11 | Fase 5 | Pendente |
-| INFRA-01 a INFRA-05 | Fase 6 | Pendente |
+| INFRA-01 a INFRA-05 | Fase 1 | Completo |
 
 **Cobertura:**
 - Requisitos v1: 56 total

@@ -1,0 +1,10 @@
+{
+  "permission": {
+    "read": {
+      "C:/DEV/SGC-ICT-EA/.opencode/get-shit-done/*": "allow"
+    },
+    "external_directory": {
+      "C:/DEV/SGC-ICT-EA/.opencode/get-shit-done/*": "allow"
+    }
+  }
+}

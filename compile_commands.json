@@ -1,0 +1,30 @@
+[
+    {
+        "directory": "c:/DEV/SGC-ICT-EA",
+        "arguments": [
+            "clang++",
+            "-xc++",
+            "-std=c++17",
+            "-D__MQL__",
+            "-D__MQL5__",
+            "-includec:/Users/gabri/.antigravity/extensions/ngsoftware.mql-clangd-1.1.40-universal/files/mql_clangd_compat.h",
+            "-fms-extensions",
+            "-fms-compatibility",
+            "-ferror-limit=0",
+            "-Wno-invalid-token-paste",
+            "-Wno-unused-value",
+            "-Wno-unknown-pragmas",
+            "-Wno-writable-strings",
+            "-Xclang",
+            "-Wno-invalid-pp-directive",
+            "-Wno-unknown-directives",
+            "-Wno-language-extension-token",
+            "-Ic:/DEV/SGC-ICT-EA",
+            "-Ic:/DEV/SGC-ICT-EA/Include",
+            "-D__MQL5_BUILD__",
+            "-c",
+            "c:/DEV/SGC-ICT-EA/MQL5/Experts/SmartMoney_EA.mq5"
+        ],
+        "file": "c:/DEV/SGC-ICT-EA/MQL5/Experts/SmartMoney_EA.mq5"
+    }
+]
