@@ -48,8 +48,10 @@ input bool     InpAutoOffset     = true;                 // Detectar UTC Offset 
 input int      InpManualOffset   = 0;                    // Offset manual do servidor (se Auto=false)
 
 sinput group "=== ANÁLISE HTF (BIAS) ==="
+input ENUM_TIMEFRAMES InpHTFPeriod = PERIOD_H4;           // Alias explícito para timeframe HTF (compat fase 1)
 input ENUM_TIMEFRAMES InpHTF     = PERIOD_H4;            // Timeframe para Bias
 input int      InpHTFLookback    = 50;                   // Barras para análise de estrutura
+input double   InpRiskPercent    = 1.0;                  // Alias explícito para risco (compat fase 1)
 input int      InpSwingLeftBars  = 2;                    // Barras à esquerda do pivô
 input int      InpSwingRightBars = 2;                    // Barras à direita do pivô
 

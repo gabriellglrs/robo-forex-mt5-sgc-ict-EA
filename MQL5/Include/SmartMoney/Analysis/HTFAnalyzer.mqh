@@ -28,6 +28,7 @@ private:
    bool              FindSwingsForSymbol(const string symbol);
    void              UpdateLiquidityForSymbol(const string symbol);
    ENUM_SWING_TYPE   CheckPivotForSymbol(const string symbol, int index, int left, int right);
+   ENUM_SWING_TYPE   CheckPivotInRates(const MqlRates &rates[], int index, int left, int right);
    void              UpdateBias();
 
 public:
@@ -41,6 +42,7 @@ public:
    bool              IsDataReadyForSymbol(const string symbol);
    
    ENUM_BIAS         GetCurrentBias()  { return m_current_bias; }
+   ENUM_BIAS         GetBias()         { return m_current_bias; }
    SSwingPoint       GetLastHigh()     { return m_last_high; }
    SSwingPoint       GetLastLow()      { return m_last_low; }
    SLiquidityZone    GetBSL()          { return m_bsl; }
@@ -116,8 +118,8 @@ void CHTFAnalyzer::UpdateLiquidityForSymbol(const string symbol) {
       m_bsl.is_bsl = true;
       
       // Check for sweep (wick above, close below)
-      double current_high = iHigh(symbol, m_period, 0);
-      double current_close = iClose(symbol, m_period, 0);
+      double current_high = iHigh(symbol, m_period, 1);
+      double current_close = iClose(symbol, m_period, 1);
       if (current_high > m_bsl.price && current_close < m_bsl.price) {
          m_bsl.swept = true;
       } else {
@@ -133,8 +135,8 @@ void CHTFAnalyzer::UpdateLiquidityForSymbol(const string symbol) {
       m_ssl.is_bsl = false;
       
       // Check for sweep (wick below, close above)
-      double current_low = iLow(symbol, m_period, 0);
-      double current_close = iClose(symbol, m_period, 0);
+      double current_low = iLow(symbol, m_period, 1);
+      double current_close = iClose(symbol, m_period, 1);
       if (current_low < m_ssl.price && current_close > m_ssl.price) {
          m_ssl.swept = true;
       } else {
@@ -149,7 +151,15 @@ void CHTFAnalyzer::UpdateLiquidityForSymbol(const string symbol) {
 bool CHTFAnalyzer::FindSwingsForSymbol(const string symbol) {
    int left = InpSwingLeftBars;
    int right = InpSwingRightBars;
-   int count = 0;
+
+   MqlRates rates[];
+   int bars_to_copy = MathMax(m_lookback + left + right + 10, 80);
+   int copied = CopyRates(symbol, m_period, 0, bars_to_copy, rates);
+   if (copied <= (left + right + 5)) {
+      EA_Print("CopyRates insuficiente para " + symbol + " em " + EnumToString(m_period));
+      return false;
+   }
+   ArraySetAsSeries(rates, true);
    
    // Temporary storage to find the sequence
    SSwingPoint highs[], lows[];
@@ -157,14 +167,14 @@ bool CHTFAnalyzer::FindSwingsForSymbol(const string symbol) {
    ArrayResize(lows, 0);
    
    // Iterate from right to left (skipping the immediate bars that might not be confirmed)
-   for (int i = right; i < m_lookback + right; i++) {
-      ENUM_SWING_TYPE type = CheckPivotForSymbol(symbol, i, left, right);
+    for (int i = MathMax(right + 1, 1); i < MathMin(m_lookback + right + 1, copied - left - 1); i++) {
+       ENUM_SWING_TYPE type = CheckPivotInRates(rates, i, left, right);
       
       if (type == SWING_HIGH) {
          int size = ArraySize(highs);
          ArrayResize(highs, size + 1);
-         highs[size].price = iHigh(symbol, m_period, i);
-         highs[size].time = iTime(symbol, m_period, i);
+          highs[size].price = rates[i].high;
+          highs[size].time = rates[i].time;
          highs[size].bar_index = i;
          highs[size].type = SWING_HIGH;
          if (ArraySize(highs) >= 2) break; // Found last two
@@ -172,8 +182,8 @@ bool CHTFAnalyzer::FindSwingsForSymbol(const string symbol) {
       else if (type == SWING_LOW) {
          int size = ArraySize(lows);
          ArrayResize(lows, size + 1);
-         lows[size].price = iLow(symbol, m_period, i);
-         lows[size].time = iTime(symbol, m_period, i);
+          lows[size].price = rates[i].low;
+          lows[size].time = rates[i].time;
          lows[size].bar_index = i;
          lows[size].type = SWING_LOW;
          if (ArraySize(lows) >= 2) break; // Found last two
@@ -186,6 +196,27 @@ bool CHTFAnalyzer::FindSwingsForSymbol(const string symbol) {
    if (ArraySize(lows) >= 2) m_prev_low = lows[1];
    
    return (ArraySize(highs) >= 1 && ArraySize(lows) >= 1);
+}
+
+ENUM_SWING_TYPE CHTFAnalyzer::CheckPivotInRates(const MqlRates &rates[], int index, int left, int right) {
+   double high = rates[index].high;
+   double low = rates[index].low;
+   bool is_high = true;
+   bool is_low = true;
+
+   for (int j = 1; j <= left; j++) {
+      if (rates[index + j].high > high) is_high = false;
+      if (rates[index + j].low < low) is_low = false;
+   }
+
+   for (int j = 1; j <= right; j++) {
+      if (rates[index - j].high >= high) is_high = false;
+      if (rates[index - j].low <= low) is_low = false;
+   }
+
+   if (is_high) return SWING_HIGH;
+   if (is_low) return SWING_LOW;
+   return SWING_NONE;
 }
 
 //+------------------------------------------------------------------+

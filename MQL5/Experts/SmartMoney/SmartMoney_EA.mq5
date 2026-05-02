@@ -119,6 +119,8 @@ void OnDeinit(const int reason)
 //+------------------------------------------------------------------+
 void OnTick()
 {
+   bool is_new_h4_bar = IsNewBar(PERIOD_H4);
+
    //--- 0. Visual Update (Live dashboard)
    if (InpShowVisuals) {
       g_visual_manager.Update(&g_mtf_analyzer, &g_htf_analyzer, &g_filters, InpEAMode, g_orchestrator.GetStateString(), g_orchestrator.GetRetestLevel());
@@ -141,9 +143,20 @@ void OnTick()
          continue;
       }
 
-      g_htf_analyzer.UpdateForSymbol(symbol);
-      ENUM_BIAS htf_bias = g_htf_analyzer.GetCurrentBias();
-      g_mtf_analyzer.UpdateForSymbol(symbol);
+       if (is_new_h4_bar) {
+          g_htf_analyzer.UpdateForSymbol(symbol);
+       }
+       ENUM_BIAS htf_bias = g_htf_analyzer.GetCurrentBias();
+       if (htf_bias == BIAS_NEUTRAL) {
+          g_logger.Log(htf_bias, g_htf_analyzer.GetBSL().price, g_htf_analyzer.GetSSL().price, "Bias neutral - entry flow blocked");
+          g_symbol_context.MarkScanned(symbol, now);
+          active_processed++;
+          continue;
+       }
+       if (is_new_h4_bar) {
+          g_logger.Log(htf_bias, g_htf_analyzer.GetBSL().price, g_htf_analyzer.GetSSL().price, "HTF updated");
+       }
+       g_mtf_analyzer.UpdateForSymbol(symbol);
 
       bool m15_setup = false;
       SOrderBlock active_ob;
