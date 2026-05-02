@@ -64,6 +64,13 @@ input int      InpMaxConcurrentSymbols   = 3;                       // Máximo d
 input int      InpSymbolScanThrottleSec  = 2;                       // Intervalo mínimo (segundos) entre scans por símbolo
 input bool     InpValidateSymbolsOnInit  = true;                    // Validar símbolos na inicialização
 
+sinput group "=== ALERTAS REMOTOS ==="
+input bool     InpEnableTelegram         = false;                   // Habilitar alertas via Telegram
+input string   InpTelegramBotToken       = "";                      // Token do bot Telegram
+input string   InpTelegramChatId         = "";                      // Chat ID de destino no Telegram
+input bool     InpEnablePush             = true;                    // Habilitar push nativo MT5
+input int      InpAlertCooldownSec       = 60;                      // Cooldown de alertas por símbolo/evento
+
 
 sinput group "=== CONFIGURAÇÕES VISUAIS ==="
 input bool     InpShowVisuals    = true;                 // Mostrar Painel e Objetos

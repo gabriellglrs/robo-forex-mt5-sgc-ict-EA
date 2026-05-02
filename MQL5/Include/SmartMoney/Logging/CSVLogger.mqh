@@ -6,9 +6,9 @@
  * @brief Logging decisions and states to CSV files
  */
 
-#include "../Core/Defines.mqh"
-#include "../Core/Config.mqh"
-#include "../Core/Utils.mqh"
+#include <SmartMoney/Core/Defines.mqh>
+#include <SmartMoney/Core/Config.mqh>
+#include <SmartMoney/Core/Utils.mqh>
 
 class CCSVLogger {
 private:
@@ -21,6 +21,8 @@ public:
    
    void     Init(string filename, bool enabled);
    void     Log(ENUM_BIAS bias, double bsl, double ssl, string note = "");
+   void     LogFSM(string old_state, string new_state, string reason);
+   void     LogEvent(string category, string symbol, string note);
 };
 
 //+------------------------------------------------------------------+
@@ -71,6 +73,43 @@ void CCSVLogger::Log(ENUM_BIAS bias, double bsl, double ssl, string note = "") {
       FileClose(handle);
    } else {
       EA_Print("Failed to open log file: " + m_filename);
+   }
+}
+
+//+------------------------------------------------------------------+
+//| Log FSM state transition                                         |
+//+------------------------------------------------------------------+
+void CCSVLogger::LogFSM(string old_state, string new_state, string reason) {
+   if (!m_enabled) return;
+   
+   int handle = FileOpen(m_filename, FILE_CSV | FILE_WRITE | FILE_READ | FILE_ANSI);
+   if (handle != INVALID_HANDLE) {
+      FileSeek(handle, 0, SEEK_END);
+      FileWrite(handle, 
+                TimeToString(TimeCurrent(), TIME_DATE | TIME_MINUTES | TIME_SECONDS),
+                _Symbol,
+                "FSM_TRANSITION",
+                old_state,
+                new_state,
+                reason);
+      FileClose(handle);
+   }
+}
+
+void CCSVLogger::LogEvent(string category, string symbol, string note) {
+   if (!m_enabled) return;
+
+   int handle = FileOpen(m_filename, FILE_CSV | FILE_WRITE | FILE_READ | FILE_ANSI);
+   if (handle != INVALID_HANDLE) {
+      FileSeek(handle, 0, SEEK_END);
+      FileWrite(handle,
+                TimeToString(TimeCurrent(), TIME_DATE | TIME_MINUTES | TIME_SECONDS),
+                symbol,
+                category,
+                "",
+                "",
+                note);
+      FileClose(handle);
    }
 }
 
