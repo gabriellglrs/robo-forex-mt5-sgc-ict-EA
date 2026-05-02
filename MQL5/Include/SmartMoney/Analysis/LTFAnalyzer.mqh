@@ -6,9 +6,9 @@
  * @brief Low Timeframe (M1/M5) entry refinement and MSS detection
  */
 
-#include "../Core/Defines.mqh"
-#include "../Core/Utils.mqh"
-#include "../Concepts/OrderBlock.mqh"
+#include <SmartMoney/Core/Defines.mqh>
+#include <SmartMoney/Core/Utils.mqh>
+#include <SmartMoney/Concepts/OrderBlock.mqh>
 
 class CLTFAnalyzer {
 private:
@@ -18,8 +18,8 @@ private:
    SSwingPoint       m_last_high;
    SSwingPoint       m_last_low;
    
-   bool              UpdateSwings();
-   ENUM_SWING_TYPE   CheckPivot(int index, int left, int right);
+   bool              UpdateSwingsForSymbol(const string symbol);
+   ENUM_SWING_TYPE   CheckPivotForSymbol(const string symbol, int index, int left, int right);
 
 public:
    CLTFAnalyzer();
@@ -27,6 +27,7 @@ public:
    
    void              Init(ENUM_TIMEFRAMES period, int lookback);
    bool              DetectMSS(ENUM_BIAS direction);
+   bool              DetectMSSForSymbol(const string symbol, ENUM_BIAS direction);
 };
 
 //+------------------------------------------------------------------+
@@ -44,16 +45,23 @@ void CLTFAnalyzer::Init(ENUM_TIMEFRAMES period, int lookback) {
 //| Detect Market Structure Shift (MSS)                              |
 //+------------------------------------------------------------------+
 bool CLTFAnalyzer::DetectMSS(ENUM_BIAS direction) {
-   if (!UpdateSwings()) return false;
-   
-   double close = iClose(_Symbol, m_period, 1);
+   return DetectMSSForSymbol(_Symbol, direction);
+}
+
+bool CLTFAnalyzer::DetectMSSForSymbol(const string symbol, ENUM_BIAS direction) {
+   if (!UpdateSwingsForSymbol(symbol)) return false;
+
+   // Bar 1 = ultimo candle fechado no LTF
+   double close = iClose(symbol, m_period, 1);
+   double high = iHigh(symbol, m_period, 1);
+   double low = iLow(symbol, m_period, 1);
    
    if (direction == BIAS_BULLISH) {
       // Bullish MSS: Price breaks a short-term high after a sweep
-      if (m_last_high.price > 0 && close > m_last_high.price) return true;
+      if (m_last_high.price > 0 && m_last_high.bar_index > 1 && (close > m_last_high.price || high > m_last_high.price)) return true;
    } else if (direction == BIAS_BEARISH) {
       // Bearish MSS: Price breaks a short-term low
-      if (m_last_low.price > 0 && close < m_last_low.price) return true;
+      if (m_last_low.price > 0 && m_last_low.bar_index > 1 && (close < m_last_low.price || low < m_last_low.price)) return true;
    }
    
    return false;
@@ -62,20 +70,27 @@ bool CLTFAnalyzer::DetectMSS(ENUM_BIAS direction) {
 //+------------------------------------------------------------------+
 //| Update Swings (Simplified for LTF)                               |
 //+------------------------------------------------------------------+
-bool CLTFAnalyzer::UpdateSwings() {
-   int left = 2, right = 1; // More sensitive for LTF
-   for (int i = right; i < m_lookback; i++) {
-      ENUM_SWING_TYPE type = CheckPivot(i, left, right);
-      if (type == SWING_HIGH) {
-         m_last_high.price = iHigh(_Symbol, m_period, i);
-         m_last_high.bar_index = i;
-         break;
-      }
-   }
-   for (int i = right; i < m_lookback; i++) {
-      ENUM_SWING_TYPE type = CheckPivot(i, left, right);
-      if (type == SWING_LOW) {
-         m_last_low.price = iLow(_Symbol, m_period, i);
+bool CLTFAnalyzer::UpdateSwingsForSymbol(const string symbol) {
+    int left = 2, right = 1; // More sensitive for LTF
+    int start = right + 1; // evita usar o candle 1 como proprio pivot de comparacao
+
+    m_last_high.price = 0;
+    m_last_high.bar_index = -1;
+    m_last_low.price = 0;
+    m_last_low.bar_index = -1;
+
+    for (int i = start; i < m_lookback; i++) {
+       ENUM_SWING_TYPE type = CheckPivotForSymbol(symbol, i, left, right);
+       if (type == SWING_HIGH) {
+          m_last_high.price = iHigh(symbol, m_period, i);
+          m_last_high.bar_index = i;
+          break;
+       }
+    }
+    for (int i = start; i < m_lookback; i++) {
+       ENUM_SWING_TYPE type = CheckPivotForSymbol(symbol, i, left, right);
+       if (type == SWING_LOW) {
+          m_last_low.price = iLow(symbol, m_period, i);
          m_last_low.bar_index = i;
          break;
       }
@@ -83,16 +98,16 @@ bool CLTFAnalyzer::UpdateSwings() {
    return (m_last_high.price > 0 && m_last_low.price > 0);
 }
 
-ENUM_SWING_TYPE CLTFAnalyzer::CheckPivot(int index, int left, int right) {
-   double h = iHigh(_Symbol, m_period, index), l = iLow(_Symbol, m_period, index);
+ENUM_SWING_TYPE CLTFAnalyzer::CheckPivotForSymbol(const string symbol, int index, int left, int right) {
+   double h = iHigh(symbol, m_period, index), l = iLow(symbol, m_period, index);
    bool is_h = true, is_l = true;
    for (int j = 1; j <= left; j++) {
-      if (iHigh(_Symbol, m_period, index + j) > h) is_h = false;
-      if (iLow(_Symbol, m_period, index + j) < l) is_l = false;
+      if (iHigh(symbol, m_period, index + j) > h) is_h = false;
+      if (iLow(symbol, m_period, index + j) < l) is_l = false;
    }
    for (int j = 1; j <= right; j++) {
-      if (iHigh(_Symbol, m_period, index - j) >= h) is_h = false;
-      if (iLow(_Symbol, m_period, index - j) <= l) is_l = false;
+      if (iHigh(symbol, m_period, index - j) >= h) is_h = false;
+      if (iLow(symbol, m_period, index - j) <= l) is_l = false;
    }
    if (is_h) return SWING_HIGH;
    if (is_l) return SWING_LOW;

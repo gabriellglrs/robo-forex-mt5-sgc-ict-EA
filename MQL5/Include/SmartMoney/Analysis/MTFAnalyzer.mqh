@@ -6,11 +6,11 @@
  * @brief Medium Timeframe (M15) setup and structure analysis
  */
 
-#include "../Core/Defines.mqh"
-#include "../Core/Config.mqh"
-#include "../Core/Utils.mqh"
-#include "../Concepts/OrderBlock.mqh"
-#include "../Concepts/FVGDetector.mqh"
+#include <SmartMoney/Core/Defines.mqh>
+#include <SmartMoney/Core/Config.mqh>
+#include <SmartMoney/Core/Utils.mqh>
+#include <SmartMoney/Concepts/OrderBlock.mqh>
+#include <SmartMoney/Concepts/FVGDetector.mqh>
 
 class CMTFAnalyzer {
 private:
@@ -27,9 +27,9 @@ private:
    CFVGDetector      m_fvg_detector;
    
    //--- Internal methods
-   bool              UpdateSwings();
-   ENUM_SWING_TYPE   CheckPivot(int index, int left, int right);
-   void              DetectStructureBreak();
+   bool              UpdateSwingsForSymbol(const string symbol);
+   ENUM_SWING_TYPE   CheckPivotForSymbol(const string symbol, int index, int left, int right);
+   void              DetectStructureBreakForSymbol(const string symbol);
 
 public:
    CMTFAnalyzer();
@@ -37,6 +37,9 @@ public:
    
    bool              Init(ENUM_TIMEFRAMES period, int lookback);
    bool              Update();
+   bool              IsDataReady();
+   bool              UpdateForSymbol(const string symbol);
+   bool              IsDataReadyForSymbol(const string symbol);
    
    SSwingPoint       GetLastHigh()     { return m_last_high; }
    SSwingPoint       GetLastLow()      { return m_last_low; }
@@ -76,8 +79,13 @@ bool CMTFAnalyzer::Init(ENUM_TIMEFRAMES period, int lookback) {
 //| Update analysis                                                  |
 //+------------------------------------------------------------------+
 bool CMTFAnalyzer::Update() {
-   if (!UpdateSwings()) return false;
-   DetectStructureBreak();
+   return UpdateForSymbol(_Symbol);
+}
+
+bool CMTFAnalyzer::UpdateForSymbol(const string symbol) {
+   if (!IsDataReadyForSymbol(symbol)) return false;
+   if (!UpdateSwingsForSymbol(symbol)) return false;
+   DetectStructureBreakForSymbol(symbol);
    
    // Scan for new POIs
    m_fvg_detector.Scan(m_period, 1, 5); // Scan last 5 bars for gaps
@@ -90,10 +98,25 @@ bool CMTFAnalyzer::Update() {
 }
 
 //+------------------------------------------------------------------+
+//| Check if data is available for the timeframe                     |
+//+------------------------------------------------------------------+
+bool CMTFAnalyzer::IsDataReady() {
+   return IsDataReadyForSymbol(_Symbol);
+}
+
+bool CMTFAnalyzer::IsDataReadyForSymbol(const string symbol) {
+   if (iBars(symbol, m_period) < m_lookback + 20) {
+      EA_Print("Aguardando dados para " + EnumToString(m_period));
+      return false;
+   }
+   return true;
+}
+
+//+------------------------------------------------------------------+
 //| Detect BOS and CHoCH                                             |
 //+------------------------------------------------------------------+
-void CMTFAnalyzer::DetectStructureBreak() {
-   double close = iClose(_Symbol, m_period, 1); // Confirmed bar
+void CMTFAnalyzer::DetectStructureBreakForSymbol(const string symbol) {
+   double close = iClose(symbol, m_period, 1); // Confirmed bar
    
    //--- Bullish BOS (continuation)
    if (m_last_high.price > 0 && close > m_last_high.price) {
@@ -101,8 +124,8 @@ void CMTFAnalyzer::DetectStructureBreak() {
       // Create an Order Block at the last low area
       if (m_last_low.price > 0) {
          // Simplified OB: use the body of the pivot candle
-         double top = iHigh(_Symbol, m_period, m_last_low.bar_index);
-         double bottom = iLow(_Symbol, m_period, m_last_low.bar_index);
+          double top = iHigh(symbol, m_period, m_last_low.bar_index);
+          double bottom = iLow(symbol, m_period, m_last_low.bar_index);
          m_ob_manager.Add(top, bottom, m_last_low.time, BIAS_BULLISH, m_last_low.bar_index);
       }
    }
@@ -111,8 +134,8 @@ void CMTFAnalyzer::DetectStructureBreak() {
    if (m_last_low.price > 0 && close < m_last_low.price) {
       // Structure broken to the downside
       if (m_last_high.price > 0) {
-         double top = iHigh(_Symbol, m_period, m_last_high.bar_index);
-         double bottom = iLow(_Symbol, m_period, m_last_high.bar_index);
+          double top = iHigh(symbol, m_period, m_last_high.bar_index);
+          double bottom = iLow(symbol, m_period, m_last_high.bar_index);
          m_ob_manager.Add(top, bottom, m_last_high.time, BIAS_BEARISH, m_last_high.bar_index);
       }
    }
@@ -121,7 +144,7 @@ void CMTFAnalyzer::DetectStructureBreak() {
 //+------------------------------------------------------------------+
 //| Update Swing Highs and Lows                                      |
 //+------------------------------------------------------------------+
-bool CMTFAnalyzer::UpdateSwings() {
+bool CMTFAnalyzer::UpdateSwingsForSymbol(const string symbol) {
    int left = InpSwingLeftBars;
    int right = InpSwingRightBars;
    
@@ -129,19 +152,19 @@ bool CMTFAnalyzer::UpdateSwings() {
    ArrayResize(highs, 0); ArrayResize(lows, 0);
    
    for (int i = right; i < m_lookback + right; i++) {
-      ENUM_SWING_TYPE type = CheckPivot(i, left, right);
+      ENUM_SWING_TYPE type = CheckPivotForSymbol(symbol, i, left, right);
       if (type == SWING_HIGH) {
          int s = ArraySize(highs); ArrayResize(highs, s + 1);
-         highs[s].price = iHigh(_Symbol, m_period, i);
-         highs[s].time = iTime(_Symbol, m_period, i);
+         highs[s].price = iHigh(symbol, m_period, i);
+         highs[s].time = iTime(symbol, m_period, i);
          highs[s].bar_index = i;
          highs[s].type = SWING_HIGH;
          if (ArraySize(highs) >= 2) break;
       }
       else if (type == SWING_LOW) {
          int s = ArraySize(lows); ArrayResize(lows, s + 1);
-         lows[s].price = iLow(_Symbol, m_period, i);
-         lows[s].time = iTime(_Symbol, m_period, i);
+         lows[s].price = iLow(symbol, m_period, i);
+         lows[s].time = iTime(symbol, m_period, i);
          lows[s].bar_index = i;
          lows[s].type = SWING_LOW;
          if (ArraySize(lows) >= 2) break;
@@ -159,17 +182,17 @@ bool CMTFAnalyzer::UpdateSwings() {
 //+------------------------------------------------------------------+
 //| Helper to check pivot                                            |
 //+------------------------------------------------------------------+
-ENUM_SWING_TYPE CMTFAnalyzer::CheckPivot(int index, int left, int right) {
-   double high = iHigh(_Symbol, m_period, index);
-   double low = iLow(_Symbol, m_period, index);
+ENUM_SWING_TYPE CMTFAnalyzer::CheckPivotForSymbol(const string symbol, int index, int left, int right) {
+   double high = iHigh(symbol, m_period, index);
+   double low = iLow(symbol, m_period, index);
    bool is_high = true, is_low = true;
    for (int j = 1; j <= left; j++) {
-      if (iHigh(_Symbol, m_period, index + j) > high) is_high = false;
-      if (iLow(_Symbol, m_period, index + j) < low) is_low = false;
+      if (iHigh(symbol, m_period, index + j) > high) is_high = false;
+      if (iLow(symbol, m_period, index + j) < low) is_low = false;
    }
    for (int j = 1; j <= right; j++) {
-      if (iHigh(_Symbol, m_period, index - j) >= high) is_high = false;
-      if (iLow(_Symbol, m_period, index - j) <= low) is_low = false;
+      if (iHigh(symbol, m_period, index - j) >= high) is_high = false;
+      if (iLow(symbol, m_period, index - j) <= low) is_low = false;
    }
    if (is_high) return SWING_HIGH;
    if (is_low) return SWING_LOW;

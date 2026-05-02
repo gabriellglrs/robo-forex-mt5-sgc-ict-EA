@@ -6,9 +6,9 @@
  * @brief High Timeframe structure and bias analysis
  */
 
-#include "../Core/Defines.mqh"
-#include "../Core/Config.mqh"
-#include "../Core/Utils.mqh"
+#include <SmartMoney/Core/Defines.mqh>
+#include <SmartMoney/Core/Config.mqh>
+#include <SmartMoney/Core/Utils.mqh>
 
 class CHTFAnalyzer {
 private:
@@ -25,9 +25,9 @@ private:
    SLiquidityZone    m_ssl;      // Sell Side Liquidity (below lows)
    
    //--- Internal methods
-   bool              FindSwings();
-   void              UpdateLiquidity();
-   ENUM_SWING_TYPE   CheckPivot(int index, int left, int right);
+   bool              FindSwingsForSymbol(const string symbol);
+   void              UpdateLiquidityForSymbol(const string symbol);
+   ENUM_SWING_TYPE   CheckPivotForSymbol(const string symbol, int index, int left, int right);
    void              UpdateBias();
 
 public:
@@ -36,6 +36,9 @@ public:
    
    bool              Init(ENUM_TIMEFRAMES period, int lookback);
    bool              Update();
+   bool              IsDataReady();
+   bool              UpdateForSymbol(const string symbol);
+   bool              IsDataReadyForSymbol(const string symbol);
    
    ENUM_BIAS         GetCurrentBias()  { return m_current_bias; }
    SSwingPoint       GetLastHigh()     { return m_last_high; }
@@ -75,16 +78,36 @@ bool CHTFAnalyzer::Init(ENUM_TIMEFRAMES period, int lookback) {
 //| Update analysis                                                  |
 //+------------------------------------------------------------------+
 bool CHTFAnalyzer::Update() {
-   if (!FindSwings()) return false;
+   return UpdateForSymbol(_Symbol);
+}
+
+bool CHTFAnalyzer::UpdateForSymbol(const string symbol) {
+   if (!IsDataReadyForSymbol(symbol)) return false;
+   if (!FindSwingsForSymbol(symbol)) return false;
    UpdateBias();
-   UpdateLiquidity();
+   UpdateLiquidityForSymbol(symbol);
+   return true;
+}
+
+//+------------------------------------------------------------------+
+//| Check if data is available for the timeframe                     |
+//+------------------------------------------------------------------+
+bool CHTFAnalyzer::IsDataReady() {
+   return IsDataReadyForSymbol(_Symbol);
+}
+
+bool CHTFAnalyzer::IsDataReadyForSymbol(const string symbol) {
+   if (iBars(symbol, m_period) < m_lookback + 20) {
+      EA_Print("Aguardando dados para " + EnumToString(m_period));
+      return false;
+   }
    return true;
 }
 
 //+------------------------------------------------------------------+
 //| Update BSL and SSL levels                                        |
 //+------------------------------------------------------------------+
-void CHTFAnalyzer::UpdateLiquidity() {
+void CHTFAnalyzer::UpdateLiquidityForSymbol(const string symbol) {
    // BSL is the highest high in the recent structure
    if (m_last_high.price > 0) {
       m_bsl.price = m_last_high.price;
@@ -93,8 +116,8 @@ void CHTFAnalyzer::UpdateLiquidity() {
       m_bsl.is_bsl = true;
       
       // Check for sweep (wick above, close below)
-      double current_high = iHigh(_Symbol, m_period, 0);
-      double current_close = iClose(_Symbol, m_period, 0);
+      double current_high = iHigh(symbol, m_period, 0);
+      double current_close = iClose(symbol, m_period, 0);
       if (current_high > m_bsl.price && current_close < m_bsl.price) {
          m_bsl.swept = true;
       } else {
@@ -110,8 +133,8 @@ void CHTFAnalyzer::UpdateLiquidity() {
       m_ssl.is_bsl = false;
       
       // Check for sweep (wick below, close above)
-      double current_low = iLow(_Symbol, m_period, 0);
-      double current_close = iClose(_Symbol, m_period, 0);
+      double current_low = iLow(symbol, m_period, 0);
+      double current_close = iClose(symbol, m_period, 0);
       if (current_low < m_ssl.price && current_close > m_ssl.price) {
          m_ssl.swept = true;
       } else {
@@ -123,7 +146,7 @@ void CHTFAnalyzer::UpdateLiquidity() {
 //+------------------------------------------------------------------+
 //| Find Swing Highs and Lows in history                             |
 //+------------------------------------------------------------------+
-bool CHTFAnalyzer::FindSwings() {
+bool CHTFAnalyzer::FindSwingsForSymbol(const string symbol) {
    int left = InpSwingLeftBars;
    int right = InpSwingRightBars;
    int count = 0;
@@ -135,13 +158,13 @@ bool CHTFAnalyzer::FindSwings() {
    
    // Iterate from right to left (skipping the immediate bars that might not be confirmed)
    for (int i = right; i < m_lookback + right; i++) {
-      ENUM_SWING_TYPE type = CheckPivot(i, left, right);
+      ENUM_SWING_TYPE type = CheckPivotForSymbol(symbol, i, left, right);
       
       if (type == SWING_HIGH) {
          int size = ArraySize(highs);
          ArrayResize(highs, size + 1);
-         highs[size].price = iHigh(_Symbol, m_period, i);
-         highs[size].time = iTime(_Symbol, m_period, i);
+         highs[size].price = iHigh(symbol, m_period, i);
+         highs[size].time = iTime(symbol, m_period, i);
          highs[size].bar_index = i;
          highs[size].type = SWING_HIGH;
          if (ArraySize(highs) >= 2) break; // Found last two
@@ -149,8 +172,8 @@ bool CHTFAnalyzer::FindSwings() {
       else if (type == SWING_LOW) {
          int size = ArraySize(lows);
          ArrayResize(lows, size + 1);
-         lows[size].price = iLow(_Symbol, m_period, i);
-         lows[size].time = iTime(_Symbol, m_period, i);
+         lows[size].price = iLow(symbol, m_period, i);
+         lows[size].time = iTime(symbol, m_period, i);
          lows[size].bar_index = i;
          lows[size].type = SWING_LOW;
          if (ArraySize(lows) >= 2) break; // Found last two
@@ -168,22 +191,22 @@ bool CHTFAnalyzer::FindSwings() {
 //+------------------------------------------------------------------+
 //| Check if bar at index is a pivot                                 |
 //+------------------------------------------------------------------+
-ENUM_SWING_TYPE CHTFAnalyzer::CheckPivot(int index, int left, int right) {
-   double high = iHigh(_Symbol, m_period, index);
-   double low = iLow(_Symbol, m_period, index);
+ENUM_SWING_TYPE CHTFAnalyzer::CheckPivotForSymbol(const string symbol, int index, int left, int right) {
+   double high = iHigh(symbol, m_period, index);
+   double low = iLow(symbol, m_period, index);
    bool is_high = true;
    bool is_low = true;
    
    // Check left side
    for (int j = 1; j <= left; j++) {
-      if (iHigh(_Symbol, m_period, index + j) > high) is_high = false;
-      if (iLow(_Symbol, m_period, index + j) < low) is_low = false;
+      if (iHigh(symbol, m_period, index + j) > high) is_high = false;
+      if (iLow(symbol, m_period, index + j) < low) is_low = false;
    }
    
    // Check right side
    for (int j = 1; j <= right; j++) {
-      if (iHigh(_Symbol, m_period, index - j) >= high) is_high = false;
-      if (iLow(_Symbol, m_period, index - j) <= low) is_low = false;
+      if (iHigh(symbol, m_period, index - j) >= high) is_high = false;
+      if (iLow(symbol, m_period, index - j) <= low) is_low = false;
    }
    
    if (is_high) return SWING_HIGH;
