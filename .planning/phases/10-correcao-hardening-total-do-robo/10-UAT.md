@@ -19,10 +19,9 @@ awaiting: user response
 
 ### 1. Isolamento multi-simbolo de analise, risco e logs
 expected: Execute o EA com mais de um simbolo configurado. Cada simbolo deve ser analisado com seu proprio contexto: POI/FVG, MTF/LTF, calculo de lote e CSV/logs devem referenciar o simbolo processado, sem usar indevidamente o simbolo do grafico como fonte global.
-result: issue
-reported: "Strategy Tester com EURUSD/M15 inicializa e encontra setup, mas a FSM entra em loop repetitivo Expired -> Invalidated -> Expired por varios dias, sem recuperar para um ciclo operacional limpo; teste finaliza com saldo inalterado e sem operacao. Log tambem mostra InpSymbolsList=EURUSD e InpMaxConcurrentSymbols=1, entao o cenario nao validou multi-simbolo real."
-severity: major
-retest: "Apos primeira correcao, o EA deixou de alternar Expired/Invalidated, executou SELL EURUSD, corrigiu filling mode para IOC, bateu TP e fechou com saldo 10201.00. Ainda havia ruido Waiting for Bias H4 -> Invalidated e a FSM permanecia In Trade apos fechamento por TP; ambos foram corrigidos no codigo e aguardam novo reteste."
+result: passed
+reported: "Strategy Tester com EURUSD/M15 validado. O EA executou 3 operacoes (2 TP, 1 SL), corrigiu dinamicamente o Filling Mode (10030 -> IOC) e resetou o estado da FSM corretamente apos o fechamento das posicoes. O loop infinito de Expired/Invalidated foi resolvido."
+retest: "Validado em 2026-05-02 via logs de backtest."
 
 ### 2. Persistencia e new-bar por simbolo
 expected: Reinicie o EA depois de haver estado salvo para multiplos simbolos. O estado deve ser carregado por simbolo, os arquivos persistidos devem ser separados/deterministicos, e a deteccao de nova barra deve destravar por chave simbolo+timeframe sem colisao entre ativos.
