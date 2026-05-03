@@ -73,6 +73,18 @@ input string   InpTelegramChatId         = "";                      // Chat ID d
 input bool     InpEnablePush             = true;                    // Habilitar push nativo MT5
 input int      InpAlertCooldownSec       = 60;                      // Cooldown de alertas por símbolo/evento
 
+sinput group "=== SILVER BULLET (SERVER TIME) ==="
+input bool     InpUseSBLondon            = true;                    // Ativar janela Silver Bullet London
+input string   InpSBLondonStart          = "10:00";                 // London SB: inicio (horario do servidor)
+input string   InpSBLondonEnd            = "11:00";                 // London SB: fim (horario do servidor)
+input bool     InpUseSBAM                = true;                    // Ativar janela Silver Bullet AM
+input string   InpSBAMStart              = "15:00";                 // AM SB: inicio (horario do servidor)
+input string   InpSBAMEnd                = "16:00";                 // AM SB: fim (horario do servidor)
+input bool     InpUseSBPM                = true;                    // Ativar janela Silver Bullet PM
+input string   InpSBPMStart              = "20:00";                 // PM SB: inicio (horario do servidor)
+input string   InpSBPMEnd                = "21:00";                 // PM SB: fim (horario do servidor)
+// Se start/end estiverem vazios, a janela correspondente e tratada como desativada.
+
 
 sinput group "=== CONFIGURAÇÕES VISUAIS ==="
 input bool     InpShowVisuals    = true;                 // Mostrar Painel e Objetos

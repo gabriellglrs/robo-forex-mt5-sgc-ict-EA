@@ -6,8 +6,8 @@
  * @brief Fibonacci OTE and Premium/Discount calculations
  */
 
-#include "../Core/Defines.mqh"
-#include "../Core/Utils.mqh"
+#include <SmartMoney/Core/Defines.mqh>
+#include <SmartMoney/Core/Utils.mqh>
 
 class CFibCalculator {
 public:

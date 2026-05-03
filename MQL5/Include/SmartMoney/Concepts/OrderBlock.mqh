@@ -6,11 +6,12 @@
  * @brief Order Block detection and mitigation management
  */
 
-#include "../Core/Defines.mqh"
-#include "../Core/Utils.mqh"
+#include <SmartMoney/Core/Defines.mqh>
+#include <SmartMoney/Core/Utils.mqh>
 
 //--- Struct to store Order Block details
 struct SOrderBlock {
+   string            symbol;     // Symbol that owns this OB
    double            top;        // Upper price boundary
    double            bottom;     // Lower price boundary
    datetime          time;       // Formation time
@@ -30,11 +31,14 @@ public:
    ~COrderBlockManager();
    
    void              Init(int max_obs = 20);
+   void              AddForSymbol(const string symbol, double top, double bottom, datetime time, ENUM_BIAS type, int bar_index);
    void              Add(double top, double bottom, datetime time, ENUM_BIAS type, int bar_index);
-   void              Update(ENUM_TIMEFRAMES period);
+    void              UpdateForSymbol(const string symbol, ENUM_TIMEFRAMES period);
+    void              Update(ENUM_TIMEFRAMES period);
    
    int               Count() { return ArraySize(m_obs); }
    bool              GetOB(int index, SOrderBlock &out_ob);
+   bool              GetLastActiveForSymbol(const string symbol, ENUM_BIAS type, SOrderBlock &out_ob);
    bool              GetLastActive(ENUM_BIAS type, SOrderBlock &out_ob);
 };
 
@@ -61,15 +65,19 @@ void COrderBlockManager::Init(int max_obs) {
 //+------------------------------------------------------------------+
 //| Add a new Order Block                                            |
 //+------------------------------------------------------------------+
-void COrderBlockManager::Add(double top, double bottom, datetime time, ENUM_BIAS type, int bar_index) {
+void COrderBlockManager::AddForSymbol(const string symbol, double top, double bottom, datetime time, ENUM_BIAS type, int bar_index) {
+   if (symbol == "") return;
+   if (top <= 0 || bottom <= 0 || top == bottom) return;
+
    // Check if this OB already exists at this time
    for (int i = 0; i < ArraySize(m_obs); i++) {
-      if (m_obs[i].time == time && m_obs[i].type == type) return;
+      if (m_obs[i].symbol == symbol && m_obs[i].time == time && m_obs[i].type == type) return;
    }
    
    int size = ArraySize(m_obs);
    ArrayResize(m_obs, size + 1);
    
+   m_obs[size].symbol = symbol;
    m_obs[size].top = top;
    m_obs[size].bottom = bottom;
    m_obs[size].time = time;
@@ -84,27 +92,32 @@ void COrderBlockManager::Add(double top, double bottom, datetime time, ENUM_BIAS
    }
 }
 
+void COrderBlockManager::Add(double top, double bottom, datetime time, ENUM_BIAS type, int bar_index) {
+   AddForSymbol(_Symbol, top, bottom, time, type, bar_index);
+}
+
 //+------------------------------------------------------------------+
 //| Update mitigation status                                         |
 //+------------------------------------------------------------------+
-void COrderBlockManager::Update(ENUM_TIMEFRAMES period) {
-   double current_high = iHigh(_Symbol, period, 0);
-   double current_low = iLow(_Symbol, period, 0);
+void COrderBlockManager::UpdateForSymbol(const string symbol, ENUM_TIMEFRAMES period) {
+   double current_high = iHigh(symbol, period, 0);
+   double current_low = iLow(symbol, period, 0);
    
    for (int i = 0; i < ArraySize(m_obs); i++) {
       if (m_obs[i].mitigated) continue;
+      if (m_obs[i].symbol != symbol) continue;
       
-      // Mitigation criteria: price touches the zone
-      if (m_obs[i].type == BIAS_BULLISH) {
-         if (current_low <= m_obs[i].top) {
-            m_obs[i].mitigated = true;
-         }
-      } else if (m_obs[i].type == BIAS_BEARISH) {
-         if (current_high >= m_obs[i].bottom) {
-            m_obs[i].mitigated = true;
-         }
+      // Mitigation criteria: current candle range overlaps the OB zone.
+      // This avoids instant false mitigation just because price is above/below one boundary.
+      bool zone_touched = (current_low <= m_obs[i].top && current_high >= m_obs[i].bottom);
+      if (zone_touched) {
+         m_obs[i].mitigated = true;
       }
    }
+}
+
+void COrderBlockManager::Update(ENUM_TIMEFRAMES period) {
+   UpdateForSymbol(Symbol(), period);
 }
 
 //+------------------------------------------------------------------+
@@ -119,14 +132,19 @@ bool COrderBlockManager::GetOB(int index, SOrderBlock &out_ob) {
 //+------------------------------------------------------------------+
 //| Get the last active (unmitigated) OB of a certain type           |
 //+------------------------------------------------------------------+
-bool COrderBlockManager::GetLastActive(ENUM_BIAS type, SOrderBlock &out_ob) {
+bool COrderBlockManager::GetLastActiveForSymbol(const string symbol, ENUM_BIAS type, SOrderBlock &out_ob) {
    for (int i = ArraySize(m_obs) - 1; i >= 0; i--) {
-      if (m_obs[i].type == type && !m_obs[i].mitigated) {
+      if (m_obs[i].symbol != symbol) continue;
+      if (m_obs[i].type == type && !m_obs[i].mitigated && m_obs[i].top > 0 && m_obs[i].bottom > 0 && m_obs[i].top != m_obs[i].bottom) {
          out_ob = m_obs[i];
          return true;
       }
    }
    return false;
+}
+
+bool COrderBlockManager::GetLastActive(ENUM_BIAS type, SOrderBlock &out_ob) {
+   return GetLastActiveForSymbol(_Symbol, type, out_ob);
 }
 
 #endif // SMARTMONEY_ORDER_BLOCK_MQH

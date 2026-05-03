@@ -1,7 +1,7 @@
 # Fase 1 — Research: Infraestrutura e Análise H4 (Bias)
 
 **Fase:** 1 — Infraestrutura e Análise H4 (Bias)
-**Data:** 2026-05-02
+**Data:** 2026-05-02 (regerado)
 
 ## Arquitetura Modular MQL5 — Padrões Recomendados
 
@@ -217,5 +217,27 @@ void LogEvent(string event, string note = "") {
 | `Include/SmartMoney/Core/Utils.mqh` | Funções utilitárias: nova vela, TimeToString, normalização |
 | `Include/SmartMoney/Analysis/HTFAnalyzer.mqh` | Classe CHTFAnalyzer: bias, swings, liquidez macro H4 |
 | `Include/SmartMoney/Logging/CSVLogger.mqh` | Classe CCSVLogger: append de eventos em CSV |
+
+---
+
+## Matriz de Cobertura de Requisitos (Fase 1)
+
+| Requisito | Implementação alvo |
+|-----------|--------------------|
+| MTF-01 | `CHTFAnalyzer` classifica `BIAS_BULLISH`, `BIAS_BEARISH`, `BIAS_NEUTRAL` com pivots confirmados |
+| MTF-02 | `SmartMoney_EA.mq5` bloqueia fluxo de entrada quando bias neutro (gating no loop principal) |
+| MTF-03 | `CHTFAnalyzer` mantém níveis macro de BSL/SSL e marca sweep |
+| INFRA-01 | Estrutura modular `Include/SmartMoney/{Core,Analysis,Logging}` com includes explícitos |
+| INFRA-02 | `CCSVLogger` append-only com campos de auditoria |
+| INFRA-03 | Recalcular análise apenas em nova barra H4 (`IsNewBar`) |
+| INFRA-04 | Verificação de compilação limpa em MetaEditor/CLI |
+| INFRA-05 | Preparação para backtest sem crash (init defensivo + validações de CopyRates) |
+
+## Restrições de Implementação
+
+- Não usar barra 0 para classificar estrutura (barra aberta).
+- Não deixar loops de varredura sem limite de lookback configurável.
+- Não manter handle de arquivo CSV aberto permanentemente.
+- Não criar lógica de M15/M5 nesta fase (deferido por escopo).
 
 ## RESEARCH COMPLETE

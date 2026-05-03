@@ -79,7 +79,7 @@ bool CMTFAnalyzer::Init(ENUM_TIMEFRAMES period, int lookback) {
 //| Update analysis                                                  |
 //+------------------------------------------------------------------+
 bool CMTFAnalyzer::Update() {
-   return UpdateForSymbol(_Symbol);
+   return UpdateForSymbol(Symbol());
 }
 
 bool CMTFAnalyzer::UpdateForSymbol(const string symbol) {
@@ -88,11 +88,11 @@ bool CMTFAnalyzer::UpdateForSymbol(const string symbol) {
    DetectStructureBreakForSymbol(symbol);
    
    // Scan for new POIs
-   m_fvg_detector.Scan(m_period, 1, 5); // Scan last 5 bars for gaps
+    m_fvg_detector.ScanForSymbol(symbol, m_period, 1, 5); // Scan last 5 bars for gaps
    
    // Update mitigation
-   m_ob_manager.Update(m_period);
-   m_fvg_detector.Update(m_period);
+    m_ob_manager.UpdateForSymbol(symbol, m_period);
+    m_fvg_detector.UpdateForSymbol(symbol, m_period);
    
    return true;
 }
@@ -101,7 +101,7 @@ bool CMTFAnalyzer::UpdateForSymbol(const string symbol) {
 //| Check if data is available for the timeframe                     |
 //+------------------------------------------------------------------+
 bool CMTFAnalyzer::IsDataReady() {
-   return IsDataReadyForSymbol(_Symbol);
+    return IsDataReadyForSymbol(Symbol());
 }
 
 bool CMTFAnalyzer::IsDataReadyForSymbol(const string symbol) {
@@ -126,7 +126,7 @@ void CMTFAnalyzer::DetectStructureBreakForSymbol(const string symbol) {
          // Simplified OB: use the body of the pivot candle
           double top = iHigh(symbol, m_period, m_last_low.bar_index);
           double bottom = iLow(symbol, m_period, m_last_low.bar_index);
-         m_ob_manager.Add(top, bottom, m_last_low.time, BIAS_BULLISH, m_last_low.bar_index);
+          m_ob_manager.AddForSymbol(symbol, top, bottom, m_last_low.time, BIAS_BULLISH, m_last_low.bar_index);
       }
    }
    
@@ -136,7 +136,7 @@ void CMTFAnalyzer::DetectStructureBreakForSymbol(const string symbol) {
       if (m_last_high.price > 0) {
           double top = iHigh(symbol, m_period, m_last_high.bar_index);
           double bottom = iLow(symbol, m_period, m_last_high.bar_index);
-         m_ob_manager.Add(top, bottom, m_last_high.time, BIAS_BEARISH, m_last_high.bar_index);
+          m_ob_manager.AddForSymbol(symbol, top, bottom, m_last_high.time, BIAS_BEARISH, m_last_high.bar_index);
       }
    }
 }

@@ -20,8 +20,10 @@ public:
    ~CCSVLogger();
    
    void     Init(string filename, bool enabled);
-   void     Log(ENUM_BIAS bias, double bsl, double ssl, string note = "");
-   void     LogFSM(string old_state, string new_state, string reason);
+    void     Log(ENUM_BIAS bias, double bsl, double ssl, string note = "");
+    void     LogForSymbol(string symbol, ENUM_BIAS bias, double bsl, double ssl, string note = "");
+    void     LogFSM(string old_state, string new_state, string reason);
+    void     LogFSMForSymbol(string symbol, string old_state, string new_state, string reason);
    void     LogEvent(string category, string symbol, string note);
 };
 
@@ -65,7 +67,7 @@ void CCSVLogger::Log(ENUM_BIAS bias, double bsl, double ssl, string note = "") {
       FileSeek(handle, 0, SEEK_END);
       FileWrite(handle, 
                 TimeToString(TimeCurrent(), TIME_DATE | TIME_MINUTES | TIME_SECONDS),
-                _Symbol,
+                Symbol(),
                 EnumToString(bias),
                 DoubleToString(bsl, _Digits),
                 DoubleToString(ssl, _Digits),
@@ -80,6 +82,10 @@ void CCSVLogger::Log(ENUM_BIAS bias, double bsl, double ssl, string note = "") {
 //| Log FSM state transition                                         |
 //+------------------------------------------------------------------+
 void CCSVLogger::LogFSM(string old_state, string new_state, string reason) {
+   LogFSMForSymbol(Symbol(), old_state, new_state, reason);
+}
+
+void CCSVLogger::LogFSMForSymbol(string symbol, string old_state, string new_state, string reason) {
    if (!m_enabled) return;
    
    int handle = FileOpen(m_filename, FILE_CSV | FILE_WRITE | FILE_READ | FILE_ANSI);
@@ -87,11 +93,28 @@ void CCSVLogger::LogFSM(string old_state, string new_state, string reason) {
       FileSeek(handle, 0, SEEK_END);
       FileWrite(handle, 
                 TimeToString(TimeCurrent(), TIME_DATE | TIME_MINUTES | TIME_SECONDS),
-                _Symbol,
+                symbol,
                 "FSM_TRANSITION",
                 old_state,
                 new_state,
                 reason);
+      FileClose(handle);
+   }
+}
+
+void CCSVLogger::LogForSymbol(string symbol, ENUM_BIAS bias, double bsl, double ssl, string note) {
+   if (!m_enabled) return;
+
+   int handle = FileOpen(m_filename, FILE_CSV | FILE_WRITE | FILE_READ | FILE_ANSI);
+   if (handle != INVALID_HANDLE) {
+      FileSeek(handle, 0, SEEK_END);
+      FileWrite(handle,
+                TimeToString(TimeCurrent(), TIME_DATE | TIME_MINUTES | TIME_SECONDS),
+                symbol,
+                EnumToString(bias),
+                DoubleToString(bsl, _Digits),
+                DoubleToString(ssl, _Digits),
+                note);
       FileClose(handle);
    }
 }

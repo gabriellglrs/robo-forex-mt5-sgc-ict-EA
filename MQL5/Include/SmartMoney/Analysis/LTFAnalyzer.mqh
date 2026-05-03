@@ -45,7 +45,7 @@ void CLTFAnalyzer::Init(ENUM_TIMEFRAMES period, int lookback) {
 //| Detect Market Structure Shift (MSS)                              |
 //+------------------------------------------------------------------+
 bool CLTFAnalyzer::DetectMSS(ENUM_BIAS direction) {
-   return DetectMSSForSymbol(_Symbol, direction);
+   return DetectMSSForSymbol(Symbol(), direction);
 }
 
 bool CLTFAnalyzer::DetectMSSForSymbol(const string symbol, ENUM_BIAS direction) {

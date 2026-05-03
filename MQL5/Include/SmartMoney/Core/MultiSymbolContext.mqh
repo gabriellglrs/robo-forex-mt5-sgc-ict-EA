@@ -33,7 +33,8 @@ public:
          return false;
 
       for (int i = 0; i < parts; i++) {
-         string normalized = StringUpper(Trim(raw_parts[i]));
+         string normalized = Trim(raw_parts[i]);
+         StringToUpper(normalized);
          if (normalized == "")
             continue;
          if (FindIndex(normalized) >= 0)

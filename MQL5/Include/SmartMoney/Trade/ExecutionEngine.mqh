@@ -20,10 +20,10 @@ private:
    ulong             m_magic;
    int               m_deviation;
 
-   bool IsFillingModeSupported(const ENUM_ORDER_TYPE_FILLING mode)
-   {
-      int filling_flags = (int)SymbolInfoInteger(_Symbol, SYMBOL_FILLING_MODE);
-      long exec_mode = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_EXEMODE);
+    bool IsFillingModeSupportedForSymbol(const string symbol, const ENUM_ORDER_TYPE_FILLING mode)
+    {
+      int filling_flags = (int)SymbolInfoInteger(symbol, SYMBOL_FILLING_MODE);
+      long exec_mode = SymbolInfoInteger(symbol, SYMBOL_TRADE_EXEMODE);
 
       if(mode == ORDER_FILLING_FOK)
          return ((filling_flags & SYMBOL_FILLING_FOK) != 0);
@@ -37,13 +37,13 @@ private:
       return false;
    }
 
-   bool SelectBestFillingMode(ENUM_ORDER_TYPE_FILLING &selected)
+    bool SelectBestFillingModeForSymbol(const string symbol, ENUM_ORDER_TYPE_FILLING &selected)
    {
       ENUM_ORDER_TYPE_FILLING priority[] = {ORDER_FILLING_IOC, ORDER_FILLING_FOK, ORDER_FILLING_RETURN};
 
       for(int i = 0; i < ArraySize(priority); i++)
       {
-         if(IsFillingModeSupported(priority[i]))
+         if(IsFillingModeSupportedForSymbol(symbol, priority[i]))
          {
             selected = priority[i];
             return true;
@@ -72,17 +72,17 @@ public:
       m_trade.SetDeviationInPoints(m_deviation);
 
       ENUM_ORDER_TYPE_FILLING filling_mode = ORDER_FILLING_IOC;
-      if(SelectBestFillingMode(filling_mode))
+       if(SelectBestFillingModeForSymbol(Symbol(), filling_mode))
       {
          m_trade.SetTypeFilling(filling_mode);
       }
-      else if(!m_trade.SetTypeFillingBySymbol(_Symbol))
+       else if(!m_trade.SetTypeFillingBySymbol(Symbol()))
       {
          m_trade.SetTypeFilling(ORDER_FILLING_RETURN);
       }
 
-      int filling_flags = (int)SymbolInfoInteger(_Symbol, SYMBOL_FILLING_MODE);
-      long exec_mode = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_EXEMODE);
+       int filling_flags = (int)SymbolInfoInteger(Symbol(), SYMBOL_FILLING_MODE);
+       long exec_mode = SymbolInfoInteger(Symbol(), SYMBOL_TRADE_EXEMODE);
 
       PrintFormat("[ExecutionEngine] Initialized | Magic: %I64u | Deviation: %d | Filling: %s | FillFlags: %d | ExecMode: %d",
                   m_magic, m_deviation, EnumToString(m_trade.RequestTypeFilling()), filling_flags, (int)exec_mode);
@@ -132,6 +132,9 @@ public:
 
    bool OpenMarketOrderForSymbol(string symbol, ENUM_POSITION_TYPE type, double sl, double tp, double volume, string comment)
    {
+      PrintFormat("[ExecutionEngine] OpenMarketOrderForSymbol | symbol=%s | type=%s | volume=%.2f | comment=%s",
+                  symbol, EnumToString(type), volume, comment);
+
       MqlTradeRequest request = {};
       MqlTradeCheckResult check_result = {};
       
@@ -178,7 +181,7 @@ private:
 
          for(int i=0; i<ArraySize(modes); i++) {
             if(modes[i] == request.type_filling) continue;
-            if(!IsFillingModeSupported(modes[i])) continue;
+             if(!IsFillingModeSupportedForSymbol(request.symbol, modes[i])) continue;
 
             request.type_filling = modes[i];
             if(OrderCheck(request, result)) {
@@ -201,13 +204,13 @@ private:
          // D-01: Recalcular lote uma única vez
          double margin_required = result.margin;
          double margin_free = AccountInfoDouble(ACCOUNT_MARGIN_FREE);
-         double min_lot = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
+          double min_lot = SymbolInfoDouble(request.symbol, SYMBOL_VOLUME_MIN);
          
          // Cálculo simplificado de lote máximo baseado na margem livre
          double new_lot = request.volume * (margin_free / margin_required) * 0.95; // 5% de margem de segurança
          
          // Normalizar
-         double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
+          double step = SymbolInfoDouble(request.symbol, SYMBOL_VOLUME_STEP);
          new_lot = MathFloor(new_lot / step) * step;
          
          if(new_lot >= min_lot) {
